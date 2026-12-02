@@ -21,6 +21,7 @@ export async function apiFetch(input:RequestInfo|URL,init:RequestInit={}){
   if(method==='GET')payload={clubId:url.searchParams.get('clubId')};
  }
  if(url.pathname==='/api/report-history'){action='report.history';payload={id:url.searchParams.get('id')}}
+ if(url.pathname==='/api/partners'){action=method==='POST'?'partner.save':'partners';if(method==='GET')payload={clubId:url.searchParams.get('clubId')}}
  if(url.pathname==='/api/access')action=method==='POST'?'access.save':'access.list';
  if(!action)return Response.json({error:'Diese Funktion ist nicht verfügbar.'},{status:404});
  let query=supabase.rpc('cockpit_api',{action,payload});
@@ -28,6 +29,7 @@ export async function apiFetch(input:RequestInfo|URL,init:RequestInit={}){
  const {data,error}=await query;
  if(init.signal?.aborted)throw new DOMException('Abgebrochen','AbortError');
  if(error){
+  if(error.code==='PT401')window.dispatchEvent(new Event('cockpit-session-expired'));
   if(error.code==='42501')window.dispatchEvent(new CustomEvent('cockpit-access-denied',{detail:error.message}));
   const message=error.code==='23505'?'Für diesen Standort und Tag gibt es bereits eine Tagesmeldung. Bitte die bestehende Meldung korrigieren.':error.message;
   return Response.json({error:message},{status:error.code==='42501'?403:error.code==='40001'||error.code==='23505'?409:400});

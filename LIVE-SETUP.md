@@ -29,6 +29,28 @@ Prüfstand 14.10.2026: Datenbanktests einschließlich Korrektur, Historie, Recht
 
 ## Erhaltene Module und offene Betriebsentscheidungen
 
-Der Design-Editor einschließlich bearbeitbarem Kursplan wird übernommen. Eigene Editorentwürfe bleiben browserlokal. Firmen-/Vereinsfitness bleibt vorerst im bisherigen, ausdrücklich gekennzeichneten Beispielmodus; dessen eigene Partnerdatenbank, Rollen und Alt-Funktionen sind durch die Cockpit-Anbindung noch nicht wiederhergestellt. Vor realer Partnerpflege separat migrieren und testen.
+Der Design-Editor einschließlich bearbeitbarem Kursplan wird übernommen. Eigene Editorentwürfe bleiben browserlokal. Im Live-Modus verwendet Firmen-/Vereinsfitness seit Dezember die neue zentrale Partnerverwaltung mit Standortzuordnung, Konditionen, Ansprechpartnern, internen Notizen und Aktivstatus. Die bisherige eingebettete Anwendung bleibt im statischen Beispielmodus erhalten; alte Partnerbestände, Angebots- und Archivabläufe wurden nicht automatisch importiert.
 
 Backups, Wiederherstellung und SMTP vor dem verbindlichen täglichen Betrieb konfigurieren. Der aktuelle Supabase-Free-Plan zeigte im Projekt-Dashboard keine Backups. Vor einem Planwechsel Kosten mit dem Eigentümer klären.
+
+## Drei Rollen und Inaktivität (2. Dezember 2026)
+
+Die Erweiterung `db/roles-partners-sessions.sql` wurde nach Prüfung des vorhandenen Schemas als `cockpit_roles_partners_idle_sessions` in Supabase angewendet. Bei einer neuen Installation zuerst das Basisschema und danach diese Erweiterung ausführen. Bestehende `employee`-Freigaben werden zu `desk` (Theke).
+
+| Rolle | Rechte |
+| --- | --- |
+| Theke (`desk`) | Tools, Vertragszahlen, CÜ sowie aktive Partner und Konditionen der freigegebenen Standorte. Keine Ansprechpartner, internen Notizen oder Partneränderungen. |
+| Clubleitung (`manager`) | Zusätzlich erweiterte Partnerdaten lesen, Firmen/Vereine anlegen, bearbeiten und deaktivieren; ausschließlich in freigegebenen Standorten. |
+| Admin (`admin`) | Alle Standorte, Benutzerfreigaben, Rollen, Sperrungen, News als Laufschrift oder statischer Text, Kacheln, Monatsziele und CÜ-Korrekturen. |
+
+Die Datenbank entscheidet anhand der aktuellen Freigabe, nicht anhand von Browserfeldern oder selbst änderbaren Benutzer-Metadaten. Partnerdaten werden bei Thekenabfragen bereits serverseitig auf Name, Art, Konditionen und Standort reduziert. Partneränderungen sind versioniert und protokolliert. Die private Kernfunktion ist nicht direkt für Browserrollen aufrufbar.
+
+Die Anmeldung wird nach 60 Minuten ohne Bedienung gesperrt. Ab fünf Minuten vor Ablauf erscheint ein Hinweis mit „Angemeldet bleiben“. Maus-/Tastatur-/Touchbedienung sowie Bedienung im gleichartigen eingebetteten Editor zählen als Aktivität; Datenpolling und Token-Erneuerung nicht. Aktivität wird unter der Auth-Sitzungskennung über Tabs hinweg gespeichert und bei Reload, Sichtbarkeitswechsel und Aufwachen geprüft. Ohne Verbindung werden Inhalte bei Fristablauf trotzdem ausgehängt. Ungespeicherte Eingaben werden verworfen. Aktivitäten in externen Tools wie Outlook zählen nicht zur Cockpit-Sitzung.
+
+Zusätzlich überprüft jede Datenbankanfrage die echte `auth.sessions`-Zeile und die letzte Aktivität in `cockpit_private.sessions`. Nur Aktivitätsmeldungen verlängern die Sitzung, Hintergrundabfragen nie. Ein bereits abgelaufener oder beendeter Zugang kann durch einen Heartbeat nicht wiederbelebt werden; erneute Anmeldung erzeugt eine neue Sitzung. Die Sitzung eines anderen Geräts wird beim lokalen Logout nicht beendet. Netzwerk-/Zeitabweichungen können eine frühere Neuanmeldung notwendig machen.
+
+Verifikation: Die SQL-Tests `tests/supabase-security.sql` und `tests/roles-partners-sessions.sql` laufen mit nur transaktionalen Testkonten und Rollback. Rollen-/Partner-/Timeouttests wurden nach der Installation erneut erfolgreich geprüft; anschließend waren Auth-Benutzer, CÜ, Partner und Cockpit-Sitzungen weiterhin leer. Die Sicherheitsprüfung meldet nur die acht erwarteten INFO-Hinweise für bewusst geschlossene private RLS-Tabellen, keine Warnungen/Fehler. Erläuterung: https://supabase.com/docs/guides/database/database-linter?lint=0008_rls_enabled_no_policy
+
+Der isolierte Browserlauf `tests/roles-ui.cjs` verwendet abgefangene externe Anfragen und ausschließlich simulierte Daten; er ersetzt den noch ausstehenden Anmeldetest mit dem Eigentümer nicht. `tests/idle-session.cjs` prüft die exakte Zeitgrenze. Supabase-Referenz zur Sitzungskennung: https://supabase.com/docs/guides/auth/sessions
+
+Offen bleibt die Veröffentlichung: GitHub meldet am 2. Dezember weiterhin `has_pages: false`. Site-/Redirect-URL, erster Adminzugang, SMTP und Backups müssen vor dem verbindlichen Betrieb abgeschlossen werden. Den ursprünglich gewählten Oktober-Startmonat nicht ohne neue Freigabe ändern.

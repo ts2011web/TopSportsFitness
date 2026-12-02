@@ -1,0 +1,13 @@
+const ts=require('typescript'),fs=require('fs'),vm=require('vm'),assert=require('node:assert/strict');
+const exportsObject={};
+vm.runInNewContext(ts.transpileModule(fs.readFileSync('lib/idle-session.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{exports:exportsObject,atob});
+const {remainingIdleTime,sessionIdentity,IDLE_LIMIT_MS}=exportsObject;
+const now=Date.now();
+assert.equal(remainingIdleTime(now,now),3600000);
+assert.equal(remainingIdleTime(now-IDLE_LIMIT_MS,now),0);
+assert.equal(remainingIdleTime(now-IDLE_LIMIT_MS-1,now),0);
+assert.equal(remainingIdleTime(now-3599999,now),1);
+for(const bad of [0,NaN,Infinity,-1,now+6000])assert.equal(remainingIdleTime(bad,now),0);
+assert.equal(sessionIdentity('not-a-token'),null);
+assert.equal(sessionIdentity('x.'+Buffer.from(JSON.stringify({iat:123,session_id:'fixture'})).toString('base64url')+'.x').id,'fixture');
+console.log('PASS inactivity boundary, suspended clocks, malformed activity and session identity.');

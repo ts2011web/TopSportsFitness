@@ -7,7 +7,8 @@ insert into auth.users(id,email,email_confirmed_at,raw_user_meta_data)
 values(current_setting('test.employee')::uuid,'cockpit-test-employee@example.invalid',now(),'{"role":"admin"}'),
  (current_setting('test.admin')::uuid,'cockpit-test-admin@example.invalid',now(),'{}'),
  (current_setting('test.outsider')::uuid,'cockpit-test-outsider@example.invalid',now(),'{"role":"admin"}');
-insert into cockpit_private.access values(current_setting('test.employee')::uuid,'Test Employee','employee',array['reutlingen'],true),(current_setting('test.admin')::uuid,'Test Admin','admin','{}',true);
+insert into cockpit_private.access values(current_setting('test.employee')::uuid,'Test Employee','desk',array['reutlingen'],true),(current_setting('test.admin')::uuid,'Test Admin','admin','{}',true);
+insert into auth.sessions(id,user_id,created_at,updated_at) select id,id,now(),now() from auth.users where id in (current_setting('test.employee')::uuid,current_setting('test.admin')::uuid,current_setting('test.outsider')::uuid);
 select set_config('test.report',gen_random_uuid()::text,true);
 select set_config('test.payload',jsonb_build_object('id',current_setting('test.report'),'clubId','reutlingen','signedOn','2026-10-01','counts','{"basic1":1,"basic12":2,"basic24":0,"allIn1":0,"allIn12":0,"allIn24":0,"fifi1":0,"fifi12":0,"fifi24":0}'::jsonb,'online',2,'firstName','Test','lastName','Employee','confirmed',true)::text,true);
 
@@ -17,6 +18,7 @@ do $$begin
 end$$;
 reset role;
 select set_config('request.jwt.claim.sub',current_setting('test.outsider'),true);
+select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('test.outsider'),'session_id',current_setting('test.outsider'))::text,true);
 set local role authenticated;
 do $$begin
  begin perform public.cockpit_api('dashboard'); raise exception 'FAIL unapproved user'; exception when insufficient_privilege then null; end;
@@ -24,6 +26,7 @@ do $$begin
 end$$;
 reset role;
 select set_config('request.jwt.claim.sub',current_setting('test.employee'),true);
+select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('test.employee'),'session_id',current_setting('test.employee'))::text,true);
 set local role authenticated;
 do $$declare s jsonb; p jsonb:=current_setting('test.payload')::jsonb; begin
  s:=public.cockpit_api('dashboard');
@@ -42,6 +45,7 @@ do $$declare s jsonb; p jsonb:=current_setting('test.payload')::jsonb; begin
 end$$;
 reset role;
 select set_config('request.jwt.claim.sub',current_setting('test.admin'),true);
+select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('test.admin'),'session_id',current_setting('test.admin'))::text,true);
 set local role authenticated;
 do $$declare s jsonb; p jsonb:=current_setting('test.payload')::jsonb; conf jsonb; rev integer; begin
  p:=p||'{"version":1,"reason":"Tarif falsch übertragen","online":1,"counts":{"basic1":1,"basic12":0,"basic24":0,"allIn1":0,"allIn12":0,"allIn24":0,"fifi1":0,"fifi12":0,"fifi24":0}}';
@@ -62,6 +66,7 @@ end$$;
 reset role;
 update cockpit_private.access set active=false where user_id=current_setting('test.employee')::uuid;
 select set_config('request.jwt.claim.sub',current_setting('test.employee'),true);
+select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('test.employee'),'session_id',current_setting('test.employee'))::text,true);
 set local role authenticated;
 do $$begin
  begin perform public.cockpit_api('dashboard'); raise exception 'FAIL revoked access'; exception when insufficient_privilege then null; end;
