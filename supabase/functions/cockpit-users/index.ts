@@ -17,13 +17,22 @@ Deno.serve(async(req:Request)=>{
  if(roleError)return reply({error:'Nur Admins dürfen Zugänge anlegen.'},403);
  try{
   const body=await req.text();if(body.length>2048)return reply({error:'Anfrage zu groß.'},413);
-  const {email,password}=JSON.parse(body);
-  if(typeof email!=='string'||typeof password!=='string'||password.length<16||password.length>128)return reply({error:'E-Mail und ein Startpasswort mit mindestens 16 Zeichen angeben.'},400);
-  const approved=accounts.pending.find((a:{email:string})=>a.email===email.trim().toLowerCase());
-  if(!approved)return reply({error:'Bitte zuerst den Zugang mit Rolle und Standorten freigeben.'},409);
+  const {username,password,operation}=JSON.parse(body);
+  if(typeof username!=='string'||!/^[a-z0-9][a-z0-9._-]{2,39}$/.test(username)||typeof password!=='string'||password.length<16||password.length>128||!['create','reset'].includes(operation))return reply({error:'Nutzername und Passwort mit mindestens 16 Zeichen prüfen.'},400);
   const admin=createClient(url,Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,{auth:{persistSession:false,autoRefreshToken:false}});
-  const {error}=await admin.auth.admin.createUser({email:approved.email,password,email_confirm:true});
-  if(error)return reply({error:'Zugang konnte nicht angelegt werden. Möglicherweise existiert er bereits.'},400);
+  if(operation==='reset'){
+   const target=accounts.users.find((a:{username:string})=>a.username===username);
+   if(!target)return reply({error:'Zugang nicht gefunden.'},404);
+   const {error:revokeError}=await client.rpc('cockpit_api',{action:'access.revoke_sessions',payload:{id:target.id}});
+   if(revokeError)return reply({error:'Sitzungen konnten nicht beendet werden. Passwort wurde nicht geändert.'},409);
+   const {error}=await admin.auth.admin.updateUserById(target.id,{password});
+   if(error)return reply({error:'Passwort konnte nicht gesetzt werden. Bitte erneut versuchen.'},400);
+   return reply({saved:true,reauthenticate:target.id===user.id});
+  }
+  const approved=accounts.pending.find((a:{username:string})=>a.username===username);
+  if(!approved)return reply({error:'Zuerst Rolle und Standorte speichern. Bestehende Zugänge können nur bearbeitet werden.'},409);
+  const {error}=await admin.auth.admin.createUser({email:username+'@users.topsports.invalid',password,email_confirm:true,app_metadata:{cockpit_managed:true}});
+  if(error)return reply({error:'Zugang konnte nicht angelegt werden. Möglicherweise existiert der Nutzername bereits.'},400);
   return reply({created:true});
  }catch{return reply({error:'Ungültige Anfrage.'},400)}
 });

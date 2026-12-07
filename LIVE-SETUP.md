@@ -7,9 +7,13 @@ Startmonat: Oktober 2026, Ausgangsstand 30.09.2026, alle Werte 0. Ziele werden v
 
 GitHub Pages muss unter Settings → Pages → Source auf GitHub Actions stehen. Zieladresse: https://ts2011web.github.io/TopSportsFitness/
 
-In Supabase Authentication → URL Configuration diese Adresse als Site URL und erlaubte Redirect URL setzen. Die Bestätigung von E-Mail-Adressen aktiviert keine beliebigen Zugänge: Der Datenbankzugriff setzt zusätzlich eine ausdrückliche Freigabe voraus. Der anfängliche Admin ist ausschließlich die bestätigte Adresse `ts2011web@gmail.com`.
+Anmeldung ausschließlich mit Nutzername und Passwort. Keine Registrierung und keine E-Mail-Bestätigung oder Passwort-vergessen-Mail. Der Admin legt unter **Verwalten → Zugänge** Name, Nutzername, Passwort (mindestens 16 Zeichen), Rolle und Standorte fest. Bei bestehenden Zugängen kann er ein neues Passwort setzen; bestehende Cockpit-Sitzungen werden dabei gesperrt. Der Nutzername bleibt unveränderlich.
 
-Erster Start: Auf der Anmeldeseite „Zugang aktivieren“, ein eigenes Passwort setzen und die E-Mail bestätigen. In Verwalten → Zugänge Mitarbeiter und ihre Standorte freigeben. Ein Startpasswort mit mindestens 16 Zeichen ermöglicht dem Admin die direkte Anlage eines Zugangs ohne Einladungs-E-Mail. Mitarbeiter können nach der Anmeldung ihr Passwort ändern. Für zuverlässige Bestätigungs- und Passwort-vergessen-E-Mails an alle Mitarbeiter muss eigener SMTP-Versand in Supabase eingerichtet werden; der Standardversand ist dafür nicht als Produktionslösung vorgesehen.
+Supabase Auth verwendet intern `<nutzername>@users.topsports.invalid` als technischen Identifier; dies ist keine Mailbox und keine benötigte Mitarbeiteradresse. Die Datenbank erlaubt neue Auth-Benutzer nur mit serverseitigem `app_metadata.cockpit_managed` und einer vorherigen Adminfreigabe. Selbst gesetzte `user_metadata` genügen nicht. Die öffentliche Registrierung wird dadurch auch bei direktem API-Aufruf abgewiesen.
+
+Der erste Admin **admin** wurde am 7. Dezember 2026 direkt über die privilegierte Datenbankverbindung eingerichtet und die echte Auth-Anmeldung mit Adminrechten geprüft. Sein zufällig erzeugtes Passwort wird dem Eigentümer separat übergeben; es steht nicht im Repository. Weitere Konten und Passwortänderungen laufen über die geschützte Edge Function `cockpit-users` und die reguläre Supabase Auth Admin API. Es existiert kein öffentlicher Bootstrap-Endpunkt.
+
+Bei Neuinstallation nach dem Basisschema und `db/roles-partners-sessions.sql` auch `db/username-accounts.sql` anwenden; den ersten Admin über einen privilegierten Verwaltungszugang anlegen. Die interne Freigabe allein ist noch kein Auth-Konto. Keine realen Passwörter in Migrationen, Logs oder Quellcode speichern.
 
 ## CÜ und Korrekturen
 
@@ -31,7 +35,7 @@ Prüfstand 14.10.2026: Datenbanktests einschließlich Korrektur, Historie, Recht
 
 Der Design-Editor einschließlich bearbeitbarem Kursplan wird übernommen. Eigene Editorentwürfe bleiben browserlokal. Im Live-Modus verwendet Firmen-/Vereinsfitness seit Dezember die neue zentrale Partnerverwaltung mit Standortzuordnung, Konditionen, Ansprechpartnern, internen Notizen und Aktivstatus. Die bisherige eingebettete Anwendung bleibt im statischen Beispielmodus erhalten; alte Partnerbestände, Angebots- und Archivabläufe wurden nicht automatisch importiert.
 
-Backups, Wiederherstellung und SMTP vor dem verbindlichen täglichen Betrieb konfigurieren. Der aktuelle Supabase-Free-Plan zeigte im Projekt-Dashboard keine Backups. Vor einem Planwechsel Kosten mit dem Eigentümer klären.
+Backups und Wiederherstellung vor dem verbindlichen täglichen Betrieb konfigurieren. SMTP ist für diesen Anmeldeweg nicht erforderlich. Der aktuelle Supabase-Free-Plan zeigte im Projekt-Dashboard keine Backups. Vor einem Planwechsel Kosten mit dem Eigentümer klären.
 
 ## Drei Rollen und Inaktivität (2. Dezember 2026)
 
@@ -53,4 +57,10 @@ Verifikation: Die SQL-Tests `tests/supabase-security.sql` und `tests/roles-partn
 
 Der isolierte Browserlauf `tests/roles-ui.cjs` verwendet abgefangene externe Anfragen und ausschließlich simulierte Daten; er ersetzt den noch ausstehenden Anmeldetest mit dem Eigentümer nicht. `tests/idle-session.cjs` prüft die exakte Zeitgrenze. Supabase-Referenz zur Sitzungskennung: https://supabase.com/docs/guides/auth/sessions
 
-Offen bleibt die Veröffentlichung: GitHub meldet am 2. Dezember weiterhin `has_pages: false`. Site-/Redirect-URL, erster Adminzugang, SMTP und Backups müssen vor dem verbindlichen Betrieb abgeschlossen werden. Den ursprünglich gewählten Oktober-Startmonat nicht ohne neue Freigabe ändern.
+GitHub Pages ist seit 7. Dezember 2026 aktiv. Die Oberfläche ist unter https://ts2011web.github.io/TopSportsFitness/ erreichbar. Der ursprünglich gewählte Oktober-Startmonat bleibt unverändert. Backup- und Wiederherstellungsverfahren sind weiterhin separat festzulegen.
+
+## Nutzername und administrierte Konten (7. Dezember 2026)
+
+`tests/username-accounts.sql` prüft die Kontoanlage mit aktivem Schutz-Trigger, verweigert manipulierte Nutzer-Metadaten und fehlende Freigaben, prüft reine Nutzernamen in der Verwaltung sowie den Sitzungsentzug beim Passwortwechsel. Die bestehenden CÜ- und Rollentests verwenden ebenfalls verwaltete Testkonten und rollen sämtliche Änderungen zurück. `tests/roles-ui.cjs` prüft ohne externe Schreibzugriffe Benutzeranlage, Passwortbestätigung, Passwortänderung und den Erhalt der Rollen- und CÜ-Funktionen. Ein echter Anmeldetest des Admins sowie ein abgewiesener Registrierungsversuch und eine abgewiesene anonyme Kontoanlage wurden zusätzlich ausgeführt.
+
+Die aktuelle Supabase-Sicherheitsprüfung meldet zusätzlich deaktivierte Prüfung gegen bekannte geleakte Passwörter (Pro-Funktion). Es wurde kein kostenpflichtiger Tarif aktiviert. Admins müssen eigenständige starke Passwörter vergeben; der initiale Zugang verwendet ein zufällig erzeugtes Passwort.

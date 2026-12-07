@@ -1,6 +1,6 @@
 import {createClient} from '@supabase/supabase-js';
 import {supabaseUrl,publishableKey} from './live-settings';
-export const supabase=createClient(supabaseUrl,publishableKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:'pkce'}});
+export const supabase=createClient(supabaseUrl,publishableKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false,flowType:'pkce'}});
 export const isStaticPreview=false;
 export const isLiveBackend=true;
 export const assetPath=(path:string)=>import.meta.env.BASE_URL+path.replace(/^\//,'');
@@ -12,7 +12,8 @@ export async function apiFetch(input:RequestInfo|URL,init:RequestInit={}){
  if(init.body)payload=JSON.parse(String(init.body));
  if(url.pathname==='/api/create-user'&&method==='POST'){
   const {data,error}=await supabase.functions.invoke('cockpit-users',{body:payload});
-  return Response.json(error?{error:'Zugang noch nicht angelegt. Prüfe, ob er bereits existiert und das Startpasswort mindestens 16 Zeichen hat.'}:data,{status:error?400:200});
+  let detail=data;if(error){try{detail=await error.context?.json()}catch{}}
+  return Response.json(error?{error:detail?.error||'Zugang konnte nicht gespeichert werden. Bitte erneut versuchen.'}:data,{status:error?400:200});
  }
  if(url.pathname==='/api/dashboard')action=method==='PUT'?'config.save':'dashboard';
  if(url.pathname==='/api/statistics'){action='statistics';payload={period:url.searchParams.get('period')}}

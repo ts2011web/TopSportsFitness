@@ -4,8 +4,12 @@ select set_config('qa.manager',gen_random_uuid()::text,true);
 select set_config('qa.desk',gen_random_uuid()::text,true);
 select set_config('qa.admin',gen_random_uuid()::text,true);
 select set_config('qa.partner',gen_random_uuid()::text,true);
-insert into auth.users(id,email,email_confirmed_at,raw_user_meta_data)
-select current_setting('qa.'||r)::uuid,'qa-'||r||'@example.invalid',now(),'{"role":"admin"}'::jsonb from unnest(array['manager','desk','admin']) r;
+insert into cockpit_private.approvals(email,name,role,club_ids)
+select 'qa-'||r||'@users.topsports.invalid','QA','desk',array['reutlingen'] from unnest(array['manager','desk','admin']) r;
+insert into auth.users(id,email,raw_app_meta_data,raw_user_meta_data)
+select current_setting('qa.'||r)::uuid,'qa-'||r||'@users.topsports.invalid','{"cockpit_managed":true}'::jsonb,'{"role":"admin"}'::jsonb from unnest(array['manager','desk','admin']) r;
+delete from cockpit_private.approvals where email in ('qa-manager@users.topsports.invalid','qa-desk@users.topsports.invalid','qa-admin@users.topsports.invalid');
+update auth.users set email_confirmed_at=now() where id in (current_setting('qa.manager')::uuid,current_setting('qa.desk')::uuid,current_setting('qa.admin')::uuid);
 insert into auth.sessions(id,user_id,created_at,updated_at)
 select current_setting('qa.'||r)::uuid,current_setting('qa.'||r)::uuid,now(),now() from unnest(array['manager','desk','admin']) r;
 insert into cockpit_private.access(user_id,name,role,club_ids)
@@ -49,9 +53,9 @@ select set_config('request.jwt.claim.sub',current_setting('qa.admin'),true);
 select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('qa.admin'),'session_id',current_setting('qa.admin'))::text,true);
 set local role authenticated;
 do $$begin
- perform public.cockpit_api('access.save','{"email":"pending-manager@example.invalid","name":"Pending Manager","role":"manager","clubIds":["reutlingen"],"active":true}');
- perform public.cockpit_api('access.save','{"email":"pending-desk@example.invalid","name":"Pending Desk","role":"desk","clubIds":["reutlingen"],"active":true}');
- begin perform public.cockpit_api('access.save','{"email":"bad@example.invalid","name":"No role","clubIds":["reutlingen"],"active":true}');raise exception 'FAIL missing role';exception when raise_exception then if sqlerrm='FAIL missing role' then raise;end if;end;
+ perform public.cockpit_api('access.save','{"username":"pending-manager","name":"Pending Manager","role":"manager","clubIds":["reutlingen"],"active":true}');
+ perform public.cockpit_api('access.save','{"username":"pending-desk","name":"Pending Desk","role":"desk","clubIds":["reutlingen"],"active":true}');
+ begin perform public.cockpit_api('access.save','{"username":"bad","name":"No role","clubIds":["reutlingen"],"active":true}');raise exception 'FAIL missing role';exception when raise_exception then if sqlerrm='FAIL missing role' then raise;end if;end;
  perform public.cockpit_api('partner.save',current_setting('qa.payload')::jsonb||'{"version":2,"active":false}');
 end$$;
 reset role;

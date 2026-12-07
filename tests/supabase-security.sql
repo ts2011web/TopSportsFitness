@@ -3,10 +3,12 @@ begin;
 select set_config('test.employee',gen_random_uuid()::text,true);
 select set_config('test.admin',gen_random_uuid()::text,true);
 select set_config('test.outsider',gen_random_uuid()::text,true);
-insert into auth.users(id,email,email_confirmed_at,raw_user_meta_data)
-values(current_setting('test.employee')::uuid,'cockpit-test-employee@example.invalid',now(),'{"role":"admin"}'),
- (current_setting('test.admin')::uuid,'cockpit-test-admin@example.invalid',now(),'{}'),
- (current_setting('test.outsider')::uuid,'cockpit-test-outsider@example.invalid',now(),'{"role":"admin"}');
+insert into cockpit_private.approvals(email,name,role,club_ids)
+select 'qa-'||r||'@users.topsports.invalid','QA','desk',array['reutlingen'] from unnest(array['employee','outsider','testadmin']) r;
+insert into auth.users(id,email,raw_app_meta_data,raw_user_meta_data)
+select current_setting('test.'||case when r='testadmin' then 'admin' else r end)::uuid,'qa-'||r||'@users.topsports.invalid','{"cockpit_managed":true}'::jsonb,'{"role":"admin"}'::jsonb from unnest(array['employee','outsider','testadmin']) r;
+delete from cockpit_private.approvals where email in ('qa-employee@users.topsports.invalid','qa-outsider@users.topsports.invalid','qa-testadmin@users.topsports.invalid');
+update auth.users set email_confirmed_at=now() where id in (current_setting('test.employee')::uuid,current_setting('test.admin')::uuid,current_setting('test.outsider')::uuid);
 insert into cockpit_private.access values(current_setting('test.employee')::uuid,'Test Employee','desk',array['reutlingen'],true),(current_setting('test.admin')::uuid,'Test Admin','admin','{}',true);
 insert into auth.sessions(id,user_id,created_at,updated_at) select id,id,now(),now() from auth.users where id in (current_setting('test.employee')::uuid,current_setting('test.admin')::uuid,current_setting('test.outsider')::uuid);
 select set_config('test.report',gen_random_uuid()::text,true);
