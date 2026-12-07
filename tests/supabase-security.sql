@@ -1,5 +1,6 @@
 -- Run as project database administrator. All fixtures and changes roll back.
 begin;
+update cockpit_private.settings set config=config||'{"period":"2026-10","asOf":"2026-09-30"}'::jsonb where id=1;
 select set_config('test.employee',gen_random_uuid()::text,true);
 select set_config('test.admin',gen_random_uuid()::text,true);
 select set_config('test.outsider',gen_random_uuid()::text,true);

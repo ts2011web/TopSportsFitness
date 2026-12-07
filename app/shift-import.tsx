@@ -1,0 +1,14 @@
+import {useEffect,useState} from 'react';
+import {apiFetch} from '@/lib/cockpit-client';
+import type {ShiftEntry} from './shift-panel';
+export type ShiftSource={id:string;version:number};
+export default function ShiftImport({clubId,day,applied,onImport}:{clubId:string;day:string;applied:ShiftSource[];onImport:(entries:ShiftEntry[])=>void}){
+ const [entries,setEntries]=useState<ShiftEntry[]>([]),[selected,setSelected]=useState<string[]>([]),[loading,setLoading]=useState(true),[error,setError]=useState(''),[reload,setReload]=useState(0);
+ useEffect(()=>{const abort=new AbortController();setLoading(true);setError('');setSelected([]);void(async()=>{try{const r=await apiFetch(`/api/shifts?clubId=${encodeURIComponent(clubId)}&signedOn=${encodeURIComponent(day)}`,{signal:abort.signal});const d=await r.json() as {entries:ShiftEntry[];error?:string};if(!r.ok)throw Error(d.error);if(!abort.signal.aborted)setEntries(d.entries)}catch(e){if(!abort.signal.aborted)setError(e instanceof Error?e.message:'Protokolle konnten nicht geladen werden.')}finally{if(!abort.signal.aborted)setLoading(false)}})();return()=>abort.abort()},[clubId,day,reload]);
+ const chosen=entries.filter(e=>selected.includes(e.id)&&!e.reportId&&!applied.some(a=>a.id===e.id));
+ return <section className="shift-import"><h4>Schichtprotokolle übernehmen</h4><p className="section-note">Nur Protokolle dieses Standorts und Tages. Die Auswahl wird zu den unten stehenden Zahlen addiert und erst mit „CÜ speichern“ verbindlich übernommen.</p>
+ {loading?<p role="status">Schichtprotokolle werden geladen …</p>:error?<p role="alert" className="form-error">{error}</p>:!entries.length?<p>Noch keine gespeicherten Schichtprotokolle für diesen Tag.</p>:<>{entries.map(e=>{const added=applied.some(a=>a.id===e.id);return <label className="access-check shift-import-row" key={e.id}><input type="checkbox" disabled={!!e.reportId||added} checked={selected.includes(e.id)||added} onChange={event=>setSelected(old=>event.target.checked?[...old,e.id]:old.filter(id=>id!==e.id))}/><span><strong>{e.employeeName}</strong> · {e.total} Abschlüsse, davon {e.online} online<br/><small>{e.reportId?'Bereits in einer CÜ gespeichert':added?'Für diese CÜ vorgemerkt':`Stand: ${new Date(e.updatedAt).toLocaleString('de-DE')}`}</small></span></label>})}<button className="button secondary" type="button" disabled={!chosen.length} onClick={()=>{onImport(chosen);setSelected([])}}>{chosen.length?`${chosen.length} Protokolle übernehmen`:'Protokolle auswählen'}</button></>}
+ <button className="text-button" type="button" onClick={()=>setReload(n=>n+1)}>Liste aktualisieren</button>
+ {applied.length>0&&<p role="status">{applied.length} Protokolle sind vorgemerkt. Bei zwischenzeitlichen Änderungen wird das Speichern abgewiesen; dann die CÜ neu öffnen.</p>}
+ </section>;
+}

@@ -2,7 +2,7 @@ import { z } from 'zod';
 export const toolSchema = z.object({
  id:z.string().min(1).max(80),name:z.string().trim().min(1).max(45),description:z.string().trim().max(100),
  url:z.string().max(2048).refine(v=>v===''||(v.startsWith('https://')&&(()=>{try{const u=new URL(v);return !!u.hostname&&!u.username&&!u.password}catch{return false}})()),'Bitte eine vollständige HTTPS-Adresse eingeben.'),
- icon:z.enum(['members','fitness','mail','chart','leads','office','link','tasks','contracts','files','payments','marketing','health','activity','cycling','awards','timer','clock','appointments','checkin','knowledge','training','ideas','help','security']),color:z.enum(['orange','blue','green','purple','slate']),kind:z.enum(['link','statistics','memberships','design-studio','partners']),
+ icon:z.enum(['members','fitness','mail','chart','leads','office','link','tasks','contracts','files','payments','marketing','health','activity','cycling','awards','timer','clock','appointments','checkin','knowledge','training','ideas','help','security']),color:z.enum(['orange','blue','green','purple','slate']),kind:z.enum(['link','statistics','memberships','shifts','design-studio','partners']),
 });
 export const newsSchema=z.object({enabled:z.boolean(),mode:z.enum(['static','ticker']),title:z.string().trim().max(100),text:z.string().trim().max(1500)});
 export type News=z.infer<typeof newsSchema>;

@@ -20,6 +20,7 @@ jobs:
       - run: npm ci
       - run: node tests/pages.cjs
       - run: node tests/idle-session.cjs
+      - run: node tests/usernames.cjs
       - run: npx tsc --noEmit
       - run: npm run build:pages
         env:

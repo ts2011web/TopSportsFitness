@@ -19,8 +19,9 @@ export async function apiFetch(input:RequestInfo|URL,init:RequestInit={}){
  if(url.pathname==='/api/statistics'){action='statistics';payload={period:url.searchParams.get('period')}}
  if(url.pathname==='/api/club-reports'){
   action=method==='POST'?'report.save':method==='PUT'?'report.correct':method==='PATCH'?'report.cancel':'reports';
-  if(method==='GET')payload={clubId:url.searchParams.get('clubId')};
+  if(method==='GET')payload={clubId:url.searchParams.get('clubId'),period:url.searchParams.get('period')};
  }
+ if(url.pathname==='/api/shifts'){action=method==='POST'?'shift.save':'shifts';if(method==='GET')payload={clubId:url.searchParams.get('clubId'),signedOn:url.searchParams.get('signedOn')}}
  if(url.pathname==='/api/report-history'){action='report.history';payload={id:url.searchParams.get('id')}}
  if(url.pathname==='/api/partners'){action=method==='POST'?'partner.save':'partners';if(method==='GET')payload={clubId:url.searchParams.get('clubId')}}
  if(url.pathname==='/api/access')action=method==='POST'?'access.save':'access.list';
@@ -32,7 +33,7 @@ export async function apiFetch(input:RequestInfo|URL,init:RequestInit={}){
  if(error){
   if(error.code==='PT401')window.dispatchEvent(new Event('cockpit-session-expired'));
   if(error.code==='42501')window.dispatchEvent(new CustomEvent('cockpit-access-denied',{detail:error.message}));
-  const message=error.code==='23505'?'Für diesen Standort und Tag gibt es bereits eine Tagesmeldung. Bitte die bestehende Meldung korrigieren.':error.message;
+  const message=error.code==='23505'&&url.pathname==='/api/shifts'?'Für diesen Mitarbeiter, Standort und Tag gibt es bereits ein Protokoll. Bitte neu laden.':error.code==='23505'?'Für diesen Standort und Tag gibt es bereits eine Tagesmeldung. Bitte die bestehende Meldung korrigieren.':error.message;
   return Response.json({error:message},{status:error.code==='42501'?403:error.code==='40001'||error.code==='23505'?409:400});
  }
  return Response.json(data);

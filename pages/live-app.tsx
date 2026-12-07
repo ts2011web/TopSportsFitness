@@ -2,6 +2,7 @@ import {useEffect,useState,useRef,useCallback,type FormEvent} from 'react';
 import type {Session} from '@supabase/supabase-js';
 import {LogIn,ShieldCheck} from 'lucide-react';
 import SessionGuard from './session-guard';
+import {loginIdentifier} from '../lib/usernames';
 import {sessionIdentity} from '../lib/idle-session';
 import ClubDashboard from '../app/club-dashboard';
 import {supabase,assetPath} from './live-client';
@@ -30,7 +31,7 @@ export default function LiveApp(){
  async function submit(e:FormEvent){
   e.preventDefault();setBusy(true);setError('');setMessage('');
   try{
-    const {data,error}=await supabase.auth.signInWithPassword({email:username.trim().toLowerCase()+'@users.topsports.invalid',password});if(error)throw error;blockedSession.current=null;const identity=data.session?sessionIdentity(data.session.access_token):null;if(identity){try{localStorage.setItem(`ts-cockpit-activity:${identity.id}`,String(Date.now()))}catch{}}setSession(data.session);setDenied('');setPassword('');
+    const {data,error}=await supabase.auth.signInWithPassword({email:loginIdentifier(username),password});if(error)throw error;blockedSession.current=null;const identity=data.session?sessionIdentity(data.session.access_token):null;if(identity){try{localStorage.setItem(`ts-cockpit-activity:${identity.id}`,String(Date.now()))}catch{}}setSession(data.session);setDenied('');setPassword('');
   }catch(e){const raw=e instanceof Error?e.message:'';setError(/invalid login/i.test(raw)?'Nutzername oder Passwort stimmen nicht.':/rate|too many/i.test(raw)?'Zu viele Versuche. Bitte warte etwas und versuche es erneut.':'Anmeldung nicht möglich. Prüfe deine Eingaben und die Verbindung.')}finally{setBusy(false)}
  }
  if(loading)return <main className="auth-shell"><p role="status">Anmeldung wird geprüft …</p></main>;

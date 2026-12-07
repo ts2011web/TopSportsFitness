@@ -1,3 +1,4 @@
+import {loginIdentifier,validUsername} from './usernames.ts';
 import {createClient} from 'npm:@supabase/supabase-js@2.102.0';
 const origin='https://ts2011web.github.io';
 const headers={'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Headers':'authorization, apikey, content-type, x-client-info','Access-Control-Allow-Methods':'POST, OPTIONS','Content-Type':'application/json','Cache-Control':'no-store','Vary':'Origin'};
@@ -18,7 +19,7 @@ Deno.serve(async(req:Request)=>{
  try{
   const body=await req.text();if(body.length>2048)return reply({error:'Anfrage zu groß.'},413);
   const {username,password,operation}=JSON.parse(body);
-  if(typeof username!=='string'||!/^[a-z0-9][a-z0-9._-]{2,39}$/.test(username)||typeof password!=='string'||password.length<16||password.length>128||!['create','reset'].includes(operation))return reply({error:'Nutzername und Passwort mit mindestens 16 Zeichen prüfen.'},400);
+  if(typeof username!=='string'||!validUsername(username)||typeof password!=='string'||password.length<8||password.length>128||!['create','reset'].includes(operation))return reply({error:'Nutzername und Passwort mit mindestens 8 Zeichen prüfen.'},400);
   const admin=createClient(url,Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,{auth:{persistSession:false,autoRefreshToken:false}});
   if(operation==='reset'){
    const target=accounts.users.find((a:{username:string})=>a.username===username);
@@ -31,7 +32,7 @@ Deno.serve(async(req:Request)=>{
   }
   const approved=accounts.pending.find((a:{username:string})=>a.username===username);
   if(!approved)return reply({error:'Zuerst Rolle und Standorte speichern. Bestehende Zugänge können nur bearbeitet werden.'},409);
-  const {error}=await admin.auth.admin.createUser({email:username+'@users.topsports.invalid',password,email_confirm:true,app_metadata:{cockpit_managed:true}});
+  const {error}=await admin.auth.admin.createUser({email:loginIdentifier(username),password,email_confirm:true,app_metadata:{cockpit_managed:true}});
   if(error)return reply({error:'Zugang konnte nicht angelegt werden. Möglicherweise existiert der Nutzername bereits.'},400);
   return reply({created:true});
  }catch{return reply({error:'Ungültige Anfrage.'},400)}
