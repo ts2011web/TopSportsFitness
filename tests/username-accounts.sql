@@ -4,6 +4,7 @@ insert into cockpit_private.approvals(email,name,role,club_ids) values('qa-accou
 do $$begin
  begin
   insert into auth.users(id,email,raw_user_meta_data) values(gen_random_uuid(),'qa-account@users.topsports.invalid','{"cockpit_managed":true,"role":"admin"}');
+  set constraints all immediate;
   raise exception 'FAIL public signup with forged user metadata';
  exception when insufficient_privilege then null;end;
  begin

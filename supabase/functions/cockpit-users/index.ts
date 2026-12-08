@@ -150,10 +150,15 @@ Deno.serve(async (req: Request) => {
     });
 
     if (error) {
-      return reply(
-        { error: 'Zugang konnte nicht angelegt werden. Möglicherweise existiert der Nutzername bereits.' },
-        400,
-      );
+      // Never log credentials, request bodies or raw Auth error messages.
+      console.error('cockpit-users create failed', { code: error.code, status: error.status });
+      if (['email_exists', 'user_already_exists'].includes(error.code || '')) {
+        return reply({ error: 'Dieser Nutzername ist bereits vergeben. Bitte den bestehenden Zugang bearbeiten.' }, 409);
+      }
+      if (error.code === 'weak_password') {
+        return reply({ error: 'Das Passwort erfüllt die Passwortregeln nicht. Bitte ein anderes Passwort wählen.' }, 400);
+      }
+      return reply({ error: 'Die Benutzerverwaltung konnte den Zugang wegen eines internen Fehlers nicht anlegen. Bitte die Administration informieren.' }, 500);
     }
 
     return reply({ created: true });
