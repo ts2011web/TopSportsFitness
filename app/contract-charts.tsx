@@ -1,0 +1,46 @@
+import {useEffect,useState} from 'react';
+import {apiFetch} from '@/lib/cockpit-client';
+import type {Snapshot} from '@/lib/dashboard';
+import {todayBerlin} from '@/lib/memberships';
+import {analyzeMonth,priorYearPeriod,comparableCutoff,yearComparison,type ReportMap,type AnalyticsReport} from '@/lib/contract-analytics';
+
+const fmt=(n:number)=>n.toLocaleString('de-DE',{maximumFractionDigits:1});
+const signed=(n:number)=>(n>0?'+':'')+fmt(n);
+const date=(s:string)=>new Date(s+'T12:00:00').toLocaleDateString('de-DE');
+type Loaded={period:string;reports:ReportMap;prior:Snapshot|null;priorReports:ReportMap;priorError:string};
+async function readReports(snapshot:Snapshot,signal:AbortSignal):Promise<ReportMap>{
+ const rows=await Promise.all(snapshot.config.clubs.map(async c=>{const r=await apiFetch(`/api/club-reports?clubId=${encodeURIComponent(c.id)}&period=${snapshot.config.period}`,{signal});const d=await r.json() as {entries:AnalyticsReport[];error?:string};if(!r.ok)throw Error(d.error||'CÜ-Zahlen konnten nicht geladen werden.');return [c.id,d.entries] as const}));return Object.fromEntries(rows);
+}
+export default function ContractCharts({snapshot}:{snapshot:Snapshot}){
+ const period=snapshot.config.period,clubKey=snapshot.config.clubs.map(c=>c.id).join('|');
+ const [club,setClub]=useState(''),[loaded,setLoaded]=useState<Loaded|null>(null),[error,setError]=useState(''),[attempt,setAttempt]=useState(0);
+ useEffect(()=>{const abort=new AbortController();setLoaded(null);setError('');
+  void(async()=>{try{
+   const current=readReports(snapshot,abort.signal);
+   const previous=(async()=>{const r=await apiFetch('/api/statistics?period='+priorYearPeriod(period),{signal:abort.signal});const d=await r.json() as {snapshot:Snapshot|null;error?:string};if(!r.ok)throw Error(d.error);return {prior:d.snapshot,priorReports:d.snapshot?await readReports(d.snapshot,abort.signal):{}}})();
+   const [now,before]=await Promise.allSettled([current,previous]);if(now.status==='rejected')throw now.reason;
+   if(!abort.signal.aborted){setLoaded({period,reports:now.value,prior:before.status==='fulfilled'?before.value.prior:null,priorReports:before.status==='fulfilled'?before.value.priorReports:{},priorError:before.status==='rejected'?'Vorjahresdaten konnten nicht geladen werden. Bitte erneut versuchen.':''});setClub(c=>snapshot.config.clubs.some(v=>v.id===c)?c:'')}
+  }catch(e){if(!abort.signal.aborted)setError(e instanceof Error?e.message:'Grafiken konnten nicht geladen werden.')}})();return()=>abort.abort();
+  // Reload only when the server revision or authorized club scope changes.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[period,clubKey,snapshot.revision,attempt]);
+ if(error)return <div className="stats-month-state" role="alert"><p>{error}</p><button className="button secondary" onClick={()=>setAttempt(n=>n+1)}>Erneut versuchen</button></div>;
+ if(!loaded||loaded.period!==period)return <p className="sales-state" role="status">CÜ-Zahlen für die Grafiken werden geladen …</p>;
+ const ids=snapshot.config.clubs.filter(c=>!club||c.id===club).map(c=>c.id),now=analyzeMonth(snapshot,loaded.reports,ids,todayBerlin());
+ if(!now.clubs.length)return <p className="sales-state">Für diesen Monat sind keine freigegebenen Standorte vorhanden.</p>;
+ const prior=loaded.prior?analyzeMonth(loaded.prior,loaded.priorReports,ids,todayBerlin(),comparableCutoff(priorYearPeriod(period),now.cutoff)):null;
+ const compare=yearComparison(now,prior),scale=Math.max(1,...now.clubs.flatMap(c=>[c.contracts,c.departures])),peak=Math.max(1,...now.days.map(d=>d.total||0));
+ const net=now.contracts-now.departures;
+ return <section className="contract-charts" aria-label="Grafische Vertragsauswertung">
+  <div className="chart-scope"><label>Standort der Grafiken<select aria-label="Standort der Grafiken" value={club} onChange={e=>setClub(e.target.value)}><option value="">Alle freigegebenen Standorte</option>{snapshot.config.clubs.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label><p>Neuverträge: Ausgangsstand + aktive CÜs bis {date(now.cutoff)}.</p></div>
+  <dl className="chart-key-numbers"><div><dt>Neuverträge</dt><dd>{fmt(now.contracts)}</dd></div><div><dt>Fehlen zu den Standortzielen</dt><dd>{now.noTarget===now.clubs.length?'—':fmt(now.remaining)}</dd><small>{now.noTarget?`${now.noTarget} Standort(e) ohne Monatsziel`:'Übererfüllung anderer Clubs gleicht die Lücke nicht aus.'}</small></div><div><dt>Abgänge im Monat</dt><dd>{fmt(now.departures)}</dd><small>In der Verwaltung hinterlegt</small></div><div><dt>Saldo Neuverträge − Abgänge</dt><dd className={net<0?'negative':'positive'}>{signed(net)}</dd><small>Neuverträge bisher − hinterlegte Monatsabgänge</small></div></dl>
+  {now.missing>0&&<p className="chart-coverage" role="status">{now.missing} CÜ-Tagesmeldungen fehlen bis zum angezeigten Stichtag. Die Neuvertragszahlen sind noch unvollständig.</p>}
+  <div className="chart-pair">
+   <figure className="business-chart"><figcaption><h3>Wie weit bis zum Ziel?</h3><p>Neuverträge je Standort im Verhältnis zum Monatsziel.</p></figcaption><ul className="goal-chart">{now.clubs.map(c=><li key={c.id}><div><strong>{c.name}</strong><span>{fmt(c.contracts)} / {c.target?fmt(c.target):'kein Ziel'}</span></div><div className="goal-track" role="img" aria-label={`${c.name}: ${c.contracts} von ${c.target||'keinem'} Ziel, ${c.target?Math.max(0,c.target-c.contracts):'unbekannt'} fehlen`}><span style={{width:c.target?Math.min(100,c.contracts/c.target*100)+'%':'0%'}}/></div><small>{c.target?`${fmt(c.contracts/c.target*100)} % · ${c.contracts>=c.target?'Ziel erreicht':fmt(c.target-c.contracts)+' fehlen'}`:'Bitte ein Monatsziel in der Verwaltung hinterlegen.'}</small></li>)}</ul></figure>
+   <figure className="business-chart"><figcaption><h3>Neuverträge und Abgänge</h3><p>Monatssaldo je Standort. Abgänge werden manuell gepflegt.</p></figcaption><div className="chart-legend"><span><i className="new-contracts"/>Neuverträge</span><span><i className="departures"/>Abgänge</span></div><ul className="balance-chart">{now.clubs.map(c=><li key={c.id}><div><strong>{c.name}</strong><span>Saldo {signed(c.contracts-c.departures)}</span></div><div className="comparison-bar"><span className="new-contracts" style={{width:c.contracts/scale*85+'%'}}/><b>{fmt(c.contracts)}</b><span className="sr-only">Neuverträge</span></div><div className="comparison-bar"><span className="departures" style={{width:c.departures/scale*85+'%'}}/><b>{fmt(c.departures)}</b><span className="sr-only">Abgänge</span></div></li>)}</ul></figure>
+  </div>
+  <figure className="business-chart daily-chart"><figcaption><h3>Abschlüsse nach Tag</h3><p>Nur aktive CÜs. Tage ohne Meldung sind keine Nulltage; Ausgangsstände werden nicht auf Tage verteilt.</p></figcaption><div className="daily-chart-scroll" role="region" tabIndex={0} aria-label="Tägliche CÜ-Abschlüsse"><ol className="daily-bars">{now.days.map(d=><li key={d.date} className={'day-'+d.status} title={`${date(d.date)}: ${d.total===null?'Keine Tageszahl':d.total+' Abschlüsse'}${d.missing?`, ${d.missing} CÜs fehlen`:''}`}><div className="daily-bar-column">{d.total!==null?<><b>{d.total}</b><span style={{height:Math.max(2,d.total/peak*125)+'px'}}/></>:<span className="day-gap" aria-hidden="true">{d.status==='future'?'':'—'}</span>}</div><span>{d.date.slice(8)}</span></li>)}</ol></div><div className="chart-legend"><span><i className="new-contracts"/>CÜ-Abschlüsse</span><span>— Keine Tageszahl</span><span>Gestrichelt: unvollständiger Tag</span></div><details className="chart-data"><summary>Tageszahlen als Tabelle anzeigen</summary><table><thead><tr><th>Tag</th><th>Abschlüsse</th><th>CÜ-Status</th></tr></thead><tbody>{now.days.map(d=><tr key={d.date}><td>{date(d.date)}</td><td>{d.total??'—'}</td><td>{d.status==='future'?'Nach dem Stichtag':d.status==='baseline'?'Im Ausgangsstand':d.missing?`${d.missing} Meldung(en) fehlen`:'Vollständig'}</td></tr>)}</tbody></table></details></figure>
+  <figure className="business-chart year-chart"><figcaption><h3>Vergleich zum Vorjahr</h3><p>Gleiche Standorte, gleicher Monat und gleicher Kalendertag als Stichtag.</p></figcaption>{loaded.priorError?<p role="alert">{loaded.priorError} <button className="text-button" onClick={()=>setAttempt(n=>n+1)}>Erneut versuchen</button></p>:compare.available?<><p className="year-delta"><strong>{signed(compare.delta)} Neuverträge</strong>{compare.percent!==null?` (${signed(compare.percent)} %)`:' · Keine Prozentangabe bei 0 im Vorjahr'}</p><div className="year-bars">{[{label:`${period} bis ${date(now.cutoff)}`,value:compare.current,color:'new-contracts'},{label:`${priorYearPeriod(period)} bis ${date(prior!.cutoff)}`,value:compare.previous,color:'previous-year'}].map(v=><div key={v.label}><span>{v.label}</span><div className="comparison-bar"><span className={v.color} style={{width:v.value/Math.max(1,compare.current,compare.previous)*85+'%'}}/><b>{fmt(v.value)}</b></div></div>)}</div></>:<p className="chart-no-data">{compare.reason}</p>}</figure>
+  <p className="section-note">Abgänge sind der hinterlegte Monatswert, keine aus den CÜs ermittelten Kündigungen. Der Saldo ist eine Orientierung; eine Wachstumsquote des Mitgliederbestands erfordert zusätzlich den Anfangsbestand.</p>
+ </section>;
+}
