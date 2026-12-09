@@ -15,7 +15,7 @@ select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting(
 set local role authenticated;
 do $$declare p jsonb;result jsonb; i integer;begin
  for i in 1..3 loop
-  p:=jsonb_build_object('id',gen_random_uuid(),'clubId','reutlingen','signedOn','2026-11-09','employeeName',case when i<3 then 'Anna  Beispiel' else 'Tom Muster' end,'counts',current_setting('qa.sale_counts')::jsonb,'online',1);
+  p:=jsonb_build_object('id',gen_random_uuid(),'clubId','reutlingen','signedOn','2026-11-09','employeeName',case when i<3 then 'Anna  Beispiel' else 'Tom Muster' end,'counts',current_setting('qa.sale_counts')::jsonb,'online',0);
   perform public.cockpit_api('sale.save',p);
   result:=public.cockpit_api('sale.save',p);if result->>'replayed'<>'true' then raise exception 'FAIL retry duplicated';end if;
  end loop;
@@ -30,10 +30,10 @@ do $$declare p jsonb;result jsonb; i integer;begin
  begin perform public.cockpit_api('sale.save',p||'{"clubId":"echterdingen"}');raise exception 'FAIL foreign sales write';exception when insufficient_privilege then null;end;
  begin perform public.cockpit_api('shift.save',p||'{"version":1}');raise exception 'FAIL legacy overwrite';exception when insufficient_privilege then null;end;
  begin perform public.cockpit_api('sale.save',p||'{"employeeName":"Other Person"}');raise exception 'FAIL changed retry';exception when serialization_failure then null;end;
- begin perform public.cockpit_api('sale.save',p||jsonb_build_object('id',gen_random_uuid(),'online',4));raise exception 'FAIL online subset';exception when raise_exception then if sqlerrm='FAIL online subset' then raise;end if;end;
+ begin perform public.cockpit_api('sale.save',p||jsonb_build_object('id',gen_random_uuid(),'online',1));raise exception 'FAIL online subset';exception when raise_exception then if sqlerrm='FAIL online subset' then raise;end if;end;
  begin perform public.cockpit_api('sale.save',p||jsonb_build_object('id',gen_random_uuid(),'signedOn','2099-01-01'));raise exception 'FAIL future sale';exception when raise_exception then if sqlerrm='FAIL future sale' then raise;end if;end;
  begin perform public.cockpit_api('sale.save',p||jsonb_build_object('id',gen_random_uuid(),'employeeName',''));raise exception 'FAIL missing employee';exception when raise_exception then if sqlerrm='FAIL missing employee' then raise;end if;end;
- perform set_config('qa.sale_report',jsonb_build_object('id',gen_random_uuid(),'clubId','reutlingen','signedOn','2026-11-09','counts',current_setting('qa.sale_counts')::jsonb||'{"basic12":6,"aktion":3}','online',3,'firstName','QA','lastName','Manager','confirmed',true,'shiftSources',current_setting('qa.sale_sources')::jsonb)::text,true);
+ perform set_config('qa.sale_report',jsonb_build_object('id',gen_random_uuid(),'clubId','reutlingen','signedOn','2026-11-09','counts',current_setting('qa.sale_counts')::jsonb||'{"basic12":6,"aktion":3}','online',0,'firstName','QA','lastName','Manager','confirmed',true,'shiftSources',current_setting('qa.sale_sources')::jsonb)::text,true);
  begin perform public.cockpit_api('report.save',current_setting('qa.sale_report')::jsonb);raise exception 'FAIL desk import';exception when insufficient_privilege then null;end;
  begin perform 1 from cockpit_private.shifts;raise exception 'FAIL direct table read';exception when insufficient_privilege then null;end;
 end $$;

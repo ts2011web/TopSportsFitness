@@ -17,6 +17,7 @@ export async function apiFetch(input:RequestInfo|URL,init:RequestInit={}){
  }
  if(url.pathname==='/api/dashboard')action=method==='PUT'?'config.save':'dashboard';
  if(url.pathname==='/api/statistics'){action='statistics';payload={period:url.searchParams.get('period')}}
+ if(url.pathname==='/api/admin-month'){action='admin.month';payload={period:url.searchParams.get('period')}}
  if(url.pathname==='/api/club-reports'){
   action=method==='POST'?'report.save':method==='PUT'?'report.correct':method==='PATCH'?'report.cancel':'reports';
   if(method==='GET')payload={clubId:url.searchParams.get('clubId'),period:url.searchParams.get('period')};

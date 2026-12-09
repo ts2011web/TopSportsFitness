@@ -1,0 +1,10 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),ts=require('typescript');
+const exportsObject={};
+vm.runInNewContext(ts.transpileModule(fs.readFileSync('lib/admin-month.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{exports:exportsObject,require});
+const {monthSummary}=exportsObject;
+const cell=(clubId,status,total=null)=>({clubId,status,report:total===null?null:{total},salesTotal:15,pendingTotal:3});
+const data={days:[{clubs:[cell('a','entered',0),cell('b','entered',12)]},{clubs:[cell('a','entered',7),cell('b','missing')]},{clubs:[cell('a','cancelled'),cell('b','today')]},{clubs:[cell('a','future'),cell('b','baseline')]}]};
+assert.equal(JSON.stringify(monthSummary(data,'')),JSON.stringify({total:19,entered:3,missing:2}));
+assert.equal(JSON.stringify(monthSummary(data,'a')),JSON.stringify({total:7,entered:2,missing:1}));
+assert.equal(JSON.stringify(monthSummary(data,'b')),JSON.stringify({total:12,entered:1,missing:1}));
+console.log('PASS admin month totals: zero CÜ counts as entered, club filter, no sales double count, only overdue missing/cancelled reports');
