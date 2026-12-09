@@ -21,6 +21,7 @@ jobs:
       - run: node tests/pages.cjs
       - run: node tests/idle-session.cjs
       - run: node tests/usernames.cjs
+      - run: node tests/sales.cjs
       - run: npx tsc --noEmit
       - run: npm run build:pages
         env:

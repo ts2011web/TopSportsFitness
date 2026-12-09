@@ -17,5 +17,6 @@ export const apiFetch:typeof fetch=async(input,init)=>{
   return response({period,snapshot:period===snapshot.config.period?snapshot:null});
  }
  if(url.pathname==='/api/club-reports')return response({entries:[]});
+ if(url.pathname==='/api/sales')return response({entries:[],names:[],signedOn:url.searchParams.get('signedOn')});
  return response({error:'Im Entwurf nicht verfügbar.'},404);
 };

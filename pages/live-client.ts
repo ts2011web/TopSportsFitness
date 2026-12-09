@@ -22,6 +22,7 @@ export async function apiFetch(input:RequestInfo|URL,init:RequestInit={}){
   if(method==='GET')payload={clubId:url.searchParams.get('clubId'),period:url.searchParams.get('period')};
  }
  if(url.pathname==='/api/shifts'){action=method==='POST'?'shift.save':'shifts';if(method==='GET')payload={clubId:url.searchParams.get('clubId'),signedOn:url.searchParams.get('signedOn')}}
+ if(url.pathname==='/api/sales'){action=method==='POST'?'sale.save':'sales';if(method==='GET')payload={clubId:url.searchParams.get('clubId'),signedOn:url.searchParams.get('signedOn')}}
  if(url.pathname==='/api/report-history'){action='report.history';payload={id:url.searchParams.get('id')}}
  if(url.pathname==='/api/partners'){action=method==='POST'?'partner.save':'partners';if(method==='GET')payload={clubId:url.searchParams.get('clubId')}}
  if(url.pathname==='/api/access')action=method==='POST'?'access.save':'access.list';
