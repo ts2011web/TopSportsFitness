@@ -24,6 +24,7 @@ jobs:
       - run: node tests/sales.cjs
       - run: node tests/admin-month.cjs
       - run: node tests/contract-analytics.cjs
+      - run: node tests/member-documents.cjs
       - run: npx tsc --noEmit
       - run: npm run build:pages
         env:

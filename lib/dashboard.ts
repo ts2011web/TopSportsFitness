@@ -2,7 +2,7 @@ import { z } from 'zod';
 export const toolSchema = z.object({
  id:z.string().min(1).max(80),name:z.string().trim().min(1).max(45),description:z.string().trim().max(100),
  url:z.string().max(2048).refine(v=>v===''||(v.startsWith('https://')&&(()=>{try{const u=new URL(v);return !!u.hostname&&!u.username&&!u.password}catch{return false}})()),'Bitte eine vollständige HTTPS-Adresse eingeben.'),
- icon:z.enum(['members','fitness','mail','chart','leads','office','link','tasks','contracts','files','payments','marketing','health','activity','cycling','awards','timer','clock','appointments','checkin','knowledge','training','ideas','help','security']),color:z.enum(['orange','blue','green','purple','slate','red','pink','teal','cyan','yellow','lime','white']),kind:z.enum(['link','statistics','memberships','shifts','design-studio','partners']),
+ icon:z.enum(['members','fitness','mail','chart','leads','office','link','tasks','contracts','files','payments','marketing','health','activity','cycling','awards','timer','clock','appointments','checkin','knowledge','training','ideas','help','security']),color:z.enum(['orange','blue','green','purple','slate','red','pink','teal','cyan','yellow','lime','white']),kind:z.enum(['link','statistics','memberships','shifts','design-studio','partners','documents']),
 });
 export const newsSchema=z.object({enabled:z.boolean(),mode:z.enum(['static','ticker']),title:z.string().trim().max(100),text:z.string().trim().max(1500)});
 export type News=z.infer<typeof newsSchema>;
@@ -17,8 +17,9 @@ export type Snapshot={role?:import('./roles').CockpitRole,userName?:string,confi
 export const partnersTool:Tool={id:'partners',name:'Firmen- & Vereinsfitness',description:'Kooperationen suchen, Konditionen prüfen und Partner verwalten',url:'',icon:'members',color:'blue',kind:'partners'};
 export const designStudioTool:Tool={id:'design-studio',name:'TOP SPORTS Editor',description:'Aushänge, Events und Gutscheine gestalten',url:'',icon:'ideas',color:'orange',kind:'design-studio'};
 export const membershipTool:Tool={id:'club-overview',name:'CÜ (Clubübersicht)',description:'Mitgliedschaften erfassen und Club-Ziele verfolgen',url:'',icon:'contracts',color:'orange',kind:'memberships'};
+export const documentsTool:Tool={id:'member-documents',name:'Dokumente & Anträge',description:'Mitgliedsdokumente erstellen, unterschreiben und drucken',url:'',icon:'contracts',color:'orange',kind:'documents'};
 export const initialConfig:Config={news:{enabled:false,mode:'static',title:'Aktuelles',text:''},period:'2026-09',asOf:'2026-09-15',tools:[
- membershipTool,designStudioTool,partnersTool,
+ membershipTool,documentsTool,designStudioTool,partnersTool,
  {id:'magicline',name:'Magicline',description:'Mitglieder, Verträge und Check-in',url:'',icon:'members',color:'orange',kind:'link'},
  {id:'mywellness',name:'Mywellness',description:'Trainingsbetreuung und Trainingspläne',url:'',icon:'fitness',color:'green',kind:'link'},
  {id:'outlook',name:'Outlook',description:'E-Mails und Kalender in Microsoft 365',url:'https://outlook.office.com/mail/',icon:'mail',color:'blue',kind:'link'},
@@ -172,3 +173,5 @@ export const launchConfig:Config={
     }
   ]
 };
+
+if(!launchConfig.tools.some(tool=>tool.kind==='documents'))launchConfig.tools.push(documentsTool);
