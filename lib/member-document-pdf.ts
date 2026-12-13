@@ -3,7 +3,7 @@ import {assetPath} from './cockpit-client';
 async function base64File(path:string){const response=await fetch(assetPath(path));if(!response.ok)throw Error('Die Dokument-Schrift konnte nicht geladen werden. Bitte erneut versuchen.');const bytes=new Uint8Array(await response.arrayBuffer());let binary='';for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));return btoa(binary)}
 let fontPromise:Promise<[string,string]>|undefined;
 async function logoPng(){const img=new Image();img.src=assetPath('/topsports-logo.svg');await img.decode();const canvas=document.createElement('canvas');canvas.width=415;canvas.height=230;canvas.getContext('2d')!.drawImage(img,0,0);return canvas.toDataURL('image/png')}
-export async function makeMemberPdf(model:DocumentModel,signature:string|null){
+export async function makeMemberPdf(model:DocumentModel,signature:string|null,employeeSignature:string|null=null,employeeName=''){
  const {jsPDF}=await import('jspdf');
  fontPromise??=Promise.all([base64File('/modules/design-studio/assets/Montserrat-Book.ttf'),base64File('/modules/design-studio/assets/Montserrat-Black.ttf')]).catch(error=>{fontPromise=undefined;throw error});
  const [regular,bold]=await fontPromise,logo=await logoPng();
@@ -17,11 +17,13 @@ export async function makeMemberPdf(model:DocumentModel,signature:string|null){
  header();text(model.title,19,true,8);text(model.name,12,true,2);text('Geburtsdatum: '+model.birthDate,10,false,1);if(model.memberNumber)text('Mitgliedsnummer: '+model.memberNumber,10,false,1);y+=6;
  for(const [label,value] of model.details){text(label,9,true,1);text(value,10,false,4)}
  y+=3;for(const paragraph of model.paragraphs)text(paragraph,10,false,6);
- room(50);y+=3;text(model.club+', '+model.issuedOn,10,false,3);
+ room(62);y+=3;text(model.club+', '+model.issuedOn,10,false,3);
  const lineY=y+24;
  if(signature)pdf.addImage(signature,'PNG',17,y,76,21.375);
- pdf.setDrawColor('#929292');pdf.setLineWidth(.25);pdf.line(17,lineY,96,lineY);pdf.line(114,lineY,193,lineY);pdf.setFontSize(8);pdf.setFont('TS','normal');pdf.text('Unterschrift Mitglied'+(!model.isApplication?' (optional)':''),17,lineY+5);pdf.text('Stempel / Unterschrift TOP SPORTS',114,lineY+5);
+ if(employeeSignature)pdf.addImage(employeeSignature,'PNG',114,y,76,21.375);
+ pdf.setDrawColor('#929292');pdf.setLineWidth(.25);pdf.line(17,lineY,96,lineY);pdf.line(114,lineY,193,lineY);pdf.setFontSize(8);pdf.setFont('TS','normal');pdf.text('Unterschrift Mitglied'+(!model.isApplication?' (optional)':''),17,lineY+5);pdf.text('Unterschrift TOP SPORTS',114,lineY+5);
+ if(employeeName.trim())pdf.text(pdf.splitTextToSize(employeeName.trim(),79),114,lineY+10);
  const pages=pdf.getNumberOfPages();
- for(let i=1;i<=pages;i++){pdf.setPage(i);pdf.setDrawColor('#dddddd');pdf.line(17,278,193,278);pdf.setFont('TS','normal');pdf.setFontSize(7);pdf.setTextColor('#555555');pdf.text('TOP SPORTS Fitness GmbH & Co. KG · Storlachstraße 1 · 72760 Reutlingen',17,283);pdf.text('www.topsports.fitness',17,288);pdf.text(`${i} / ${pages}`,193,288,{align:'right'})}
+ for(let i=1;i<=pages;i++){pdf.setPage(i);pdf.setDrawColor('#dddddd');pdf.line(17,278,193,278);pdf.setFont('TS','normal');pdf.setFontSize(7);pdf.setTextColor('#555555');pdf.text('TOP SPORTS Fitness GmbH & Co. KG · Storlachstraße 1 · 72760 Reutlingen',17,283);pdf.text(`${i} / ${pages}`,193,288,{align:'right'})}
  return pdf.output('blob');
 }

@@ -5,7 +5,7 @@ function load(file,imports={}){
  vm.runInNewContext(ts.transpileModule(code,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports,require:k=>imports[k]??require(k),Response,Request,URL,DOMException,window:{location:{origin:'https://rewitzerts.github.io'}},fetch:()=>{throw Error('Preview must never contact a backend')}});
  return exports;
 }
-const config=load('lib/dashboard.ts');
+const config=load('lib/dashboard.ts',{'./member-documents':load('lib/member-documents.ts')});
 const demo=load('pages/demo-client.ts',{'../lib/dashboard':config});
 (async()=>{
  const data=await (await demo.apiFetch('/api/dashboard')).json();

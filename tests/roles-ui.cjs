@@ -2,7 +2,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_PATH||'playwright');
 const fs=require('fs'),assert=require('node:assert/strict');
 // OFFLINE UI TEST: every non-local request is intercepted. No live backend writes.
 const accounts=['admin','desk','manager'].map((role,i)=>({id:`00000000-0000-4000-8000-00000000000${i+1}`,username:role,email:`${role}@users.topsports.invalid`,password:'OfflineFixturePassword123',role}));
-const ts=require('typescript'),vm=require('vm');const defs={};vm.runInNewContext(ts.transpileModule(fs.readFileSync('lib/dashboard.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{exports:defs,require,URL});
+const ts=require('typescript'),vm=require('vm');const documents={};vm.runInNewContext(ts.transpileModule(fs.readFileSync('lib/member-documents.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{exports:documents});const defs={};vm.runInNewContext(ts.transpileModule(fs.readFileSync('lib/dashboard.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{exports:defs,require:k=>k==='./member-documents'?documents:require(k),URL});
 const config=structuredClone(defs.launchConfig);config.period='2026-10';config.asOf='2026-09-30';config.news.enabled=false;config.clubs=config.clubs.map(c=>({...c,contracts:0,target:0,departures:0}));
 const shiftCounts={basic1:0,basic12:0,basic24:0,allIn1:0,allIn12:0,allIn24:0,fifi1:0,fifi12:0,fifi24:0,aktion:0};let shifts=[];
 config.tools.push({id:'shift-protocol',name:'Verkauf erfassen',description:'Verkäufe erfassen',url:'',icon:'tasks',color:'orange',kind:'shifts'});

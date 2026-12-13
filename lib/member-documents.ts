@@ -5,6 +5,22 @@ export const documentTemplates = [
  {id:'change',name:'Vertragsanpassung',description:'Den Wechsel in eine andere Mitgliedschaft beantragen.'},
 ] as const;
 export type DocumentKind=typeof documentTemplates[number]['id'];
+export type DocumentText={title:string;body:string};
+export type DocumentTexts=Record<DocumentKind,DocumentText>;
+export const documentPlaceholders=['mitglied','vorname','nachname','geburtsdatum','mitgliedsnummer','standort','beginn','ende','zeitraum','empfaenger','ausstellungsdatum','bisherige_mitgliedschaft','neue_mitgliedschaft'] as const;
+export const defaultDocumentTexts:DocumentTexts={
+ pause:{title:'Antrag auf Mitgliedschaftsruhezeit',body:'Hiermit beantrage ich eine befristete Ruhezeit für meine bestehende Mitgliedschaft bei TOP SPORTS.\n\nBitte prüfen Sie meinen Antrag und teilen Sie mir die geltenden Bedingungen sowie mögliche Auswirkungen auf Beiträge und Vertragslaufzeit mit.\n\nDieser Antrag bewirkt noch keine Vertragsänderung. Die beantragte Anpassung wird erst nach Bestätigung durch TOP SPORTS wirksam.'},
+ epassi:{title:'Antrag auf Ruhezeit bei Epassi',body:'Aufgrund meiner Mitgliedschaft über Epassi beantrage ich, meine bestehende Mitgliedschaft bei TOP SPORTS für den angegebenen Zeitraum ruhen zu lassen.\n\nEinen Nachweis über die Epassi-Mitgliedschaft reiche ich zur Prüfung beim Club ein.\n\nBitte prüfen Sie meinen Antrag und teilen Sie mir die geltenden Bedingungen sowie mögliche Auswirkungen auf Beiträge und Vertragslaufzeit mit.\n\nDieser Antrag bewirkt noch keine Vertragsänderung. Die beantragte Anpassung wird erst nach Bestätigung durch TOP SPORTS wirksam.'},
+ change:{title:'Antrag auf Vertragsanpassung',body:'Hiermit beantrage ich die oben aufgeführte Änderung meiner bestehenden Mitgliedschaft bei TOP SPORTS.\n\nBitte prüfen Sie meinen Änderungswunsch und bestätigen Sie mir den möglichen Wechseltermin sowie die dafür geltenden Beiträge, Leistungen und Vertragslaufzeiten.\n\nDieser Antrag bewirkt noch keine Vertragsänderung. Die beantragte Anpassung wird erst nach Bestätigung durch TOP SPORTS wirksam.'},
+ confirmation:{title:'Mitgliedschaftsbestätigung',body:'Hiermit bestätigen wir, dass {{mitglied}} im TOP SPORTS Fitnessclub {{standort}} {{zeitraum}}.\n\nDiese Bescheinigung wird auf Wunsch des Mitglieds zur Vorlage {{empfaenger}} ausgestellt.\n\nBestätigt wird die Mitgliedschaft. Eine Aussage über einzelne Trainingsteilnahmen, geleistete Zahlungen oder einen Erstattungsanspruch ist damit nicht verbunden.'},
+};
+export function documentTextError(text:DocumentText){
+ if(!text.title.trim()||text.title.length>120||/[\r\n{}]/.test(text.title))return 'Überschrift: 1–120 Zeichen, ohne Zeilenumbrüche oder Platzhalter.';
+ if(!text.body.trim()||text.body.length>4000)return 'Dokumenttext: 1–4.000 Zeichen.';
+ const remaining=text.body.replace(/\{\{([a-z_]+)\}\}/g,(token,key)=>documentPlaceholders.includes(key)?'':token);
+ if(/[{}]/.test(remaining))return 'Unbekannter Platzhalter. Bitte einen der angebotenen Platzhalter verwenden.';
+ return '';
+}
 export type DocumentInput={kind:DocumentKind;clubId:string;firstName:string;lastName:string;birthDate:string;memberNumber:string;issuedOn:string;start:string;end:string;confirmationPeriod:'active'|'period';recipient:'employer'|'insurance'|'both';currentTariff:string;newTariff:string;reason:string};
 export type DocumentModel={title:string;club:string;issuedOn:string;name:string;birthDate:string;memberNumber:string;paragraphs:string[];details:[string,string][];isApplication:boolean};
 export const documentDate=(value:string)=>/^\d{4}-\d{2}-\d{2}$/.test(value)?value.split('-').reverse().join('.'):'—';
@@ -30,30 +46,14 @@ export function documentErrors(d:DocumentInput,clubIds:string[],today:string):st
  if(d.memberNumber.length>40||d.reason.length>300)errors.push('Mitgliedsnummer oder Ergänzung ist zu lang.');
  return errors;
 }
-export function createDocumentModel(d:DocumentInput,club:string):DocumentModel{
- const application=d.kind!=='confirmation',details:[string,string][]=[],paragraphs:string[]=[];
- let title='Antrag auf Mitgliedschaftsruhezeit';
- if(d.kind==='confirmation'){
-  title='Mitgliedschaftsbestätigung';
-  const period=d.confirmationPeriod==='active'?`seit dem ${documentDate(d.start)} aktives Mitglied ist`:`im Zeitraum vom ${documentDate(d.start)} bis zum ${documentDate(d.end)} Mitglied war`;
-  paragraphs.push(`Hiermit bestätigen wir, dass ${d.firstName.trim()} ${d.lastName.trim()} im TOP SPORTS Fitnessclub ${club} ${period}.`);
-  const recipient=d.recipient==='employer'?'beim Arbeitgeber':d.recipient==='insurance'?'bei der Krankenkasse':'beim Arbeitgeber und bei der Krankenkasse';
-  paragraphs.push(`Diese Bescheinigung wird auf Wunsch des Mitglieds zur Vorlage ${recipient} ausgestellt.`);
-  paragraphs.push('Bestätigt wird die Mitgliedschaft. Eine Aussage über einzelne Trainingsteilnahmen, geleistete Zahlungen oder einen Erstattungsanspruch ist damit nicht verbunden.');
-  details.push([d.confirmationPeriod==='active'?'Mitglied seit':'Bestätigter Zeitraum',documentDate(d.start)+(d.confirmationPeriod==='period'?' bis '+documentDate(d.end):'')]);
- }else if(d.kind==='change'){
-  title='Antrag auf Vertragsanpassung';
-  paragraphs.push('Hiermit beantrage ich die oben aufgeführte Änderung meiner bestehenden Mitgliedschaft bei TOP SPORTS.');
-  details.push(['Bisherige Mitgliedschaft',d.currentTariff.trim()],['Gewünschte Mitgliedschaft',d.newTariff.trim()],['Gewünschter Wechsel zum',documentDate(d.start)]);
-  paragraphs.push('Bitte prüfen Sie meinen Änderungswunsch und bestätigen Sie mir den möglichen Wechseltermin sowie die dafür geltenden Beiträge, Leistungen und Vertragslaufzeiten.');
- }else{
-  if(d.kind==='epassi')title='Antrag auf Ruhezeit bei Epassi';
-  paragraphs.push(d.kind==='epassi'?'Aufgrund meiner Mitgliedschaft über Epassi beantrage ich, meine bestehende Mitgliedschaft bei TOP SPORTS für den nachfolgend genannten Zeitraum ruhen zu lassen.':'Hiermit beantrage ich eine befristete Ruhezeit für meine bestehende Mitgliedschaft bei TOP SPORTS.');
-  details.push(['Beantragte Ruhezeit',documentDate(d.start)+' bis '+documentDate(d.end)]);
-  if(d.kind==='epassi')paragraphs.push('Einen Nachweis über die Epassi-Mitgliedschaft reiche ich zur Prüfung beim Club ein.');
-  paragraphs.push('Bitte prüfen Sie meinen Antrag und teilen Sie mir die geltenden Bedingungen sowie mögliche Auswirkungen auf Beiträge und Vertragslaufzeit mit.');
- }
- if(application)paragraphs.push('Dieser Antrag bewirkt noch keine Vertragsänderung. Die beantragte Anpassung wird erst nach Bestätigung durch TOP SPORTS wirksam.');
+export function createDocumentModel(d:DocumentInput,club:string,texts:DocumentTexts=defaultDocumentTexts):DocumentModel{
+ const application=d.kind!=='confirmation',details:[string,string][]=[];
+ if(d.kind==='confirmation')details.push([d.confirmationPeriod==='active'?'Mitglied seit':'Bestätigter Zeitraum',documentDate(d.start)+(d.confirmationPeriod==='period'?' bis '+documentDate(d.end):'')]);
+ else if(d.kind==='change')details.push(['Bisherige Mitgliedschaft',d.currentTariff.trim()],['Gewünschte Mitgliedschaft',d.newTariff.trim()],['Gewünschter Wechsel zum',documentDate(d.start)]);
+ else details.push(['Beantragte Ruhezeit',documentDate(d.start)+' bis '+documentDate(d.end)]);
  if(d.reason.trim()&&application)details.push(['Ergänzung zum Antrag',d.reason.trim()]);
- return {title,club,issuedOn:documentDate(d.issuedOn),name:d.firstName.trim()+' '+d.lastName.trim(),birthDate:documentDate(d.birthDate),memberNumber:d.memberNumber.trim(),paragraphs,details,isApplication:application};
+ const chosen=texts[d.kind]||defaultDocumentTexts[d.kind];
+ const values:Record<typeof documentPlaceholders[number],string>={mitglied:d.firstName.trim()+' '+d.lastName.trim(),vorname:d.firstName.trim(),nachname:d.lastName.trim(),geburtsdatum:documentDate(d.birthDate),mitgliedsnummer:d.memberNumber.trim()||'—',standort:club||'—',beginn:documentDate(d.start),ende:documentDate(d.end),zeitraum:d.kind!=='confirmation'?(d.kind==='change'?documentDate(d.start):documentDate(d.start)+' bis '+documentDate(d.end)):d.confirmationPeriod==='active'?`seit dem ${documentDate(d.start)} aktives Mitglied ist`:`im Zeitraum vom ${documentDate(d.start)} bis zum ${documentDate(d.end)} Mitglied war`,empfaenger:d.recipient==='employer'?'beim Arbeitgeber':d.recipient==='insurance'?'bei der Krankenkasse':'beim Arbeitgeber und bei der Krankenkasse',ausstellungsdatum:documentDate(d.issuedOn),bisherige_mitgliedschaft:d.currentTariff.trim()||'—',neue_mitgliedschaft:d.newTariff.trim()||'—'};
+ const body=chosen.body.replace(/\{\{([a-z_]+)\}\}/g,(token,key)=>values[key as keyof typeof values]??token);
+ return {title:chosen.title,club,issuedOn:documentDate(d.issuedOn),name:values.mitglied,birthDate:values.geburtsdatum,memberNumber:d.memberNumber.trim(),paragraphs:body.split(/\n\s*\n/).map(p=>p.trim()).filter(Boolean),details,isApplication:application};
 }

@@ -1,4 +1,7 @@
 import { z } from 'zod';
+import {documentTextError} from './member-documents';
+const documentTextSchema=z.object({title:z.string().min(1).max(120),body:z.string().min(1).max(4000)}).superRefine((text,ctx)=>{const error=documentTextError(text);if(error)ctx.addIssue({code:'custom',message:error})});
+export const documentTextsSchema=z.object({pause:documentTextSchema,confirmation:documentTextSchema,epassi:documentTextSchema,change:documentTextSchema});
 export const toolSchema = z.object({
  id:z.string().min(1).max(80),name:z.string().trim().min(1).max(45),description:z.string().trim().max(100),
  url:z.string().max(2048).refine(v=>v===''||(v.startsWith('https://')&&(()=>{try{const u=new URL(v);return !!u.hostname&&!u.username&&!u.password}catch{return false}})()),'Bitte eine vollständige HTTPS-Adresse eingeben.'),
@@ -7,6 +10,7 @@ export const toolSchema = z.object({
 export const newsSchema=z.object({enabled:z.boolean(),mode:z.enum(['static','ticker']),title:z.string().trim().max(100),text:z.string().trim().max(1500)});
 export type News=z.infer<typeof newsSchema>;
 export const configSchema=z.object({
+ documentTemplates:documentTextsSchema.optional(),
  news:newsSchema.default({enabled:false,mode:'static',title:'Aktuelles',text:''}),
  period:z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),asOf:z.string().regex(/^\d{4}-(0[1-9]|1[0-2])-\d{2}$/),
  tools:z.array(toolSchema).max(30).refine(t=>new Set(t.map(x=>x.id)).size===t.length,'Doppelte Kachel-ID'),

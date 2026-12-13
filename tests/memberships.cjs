@@ -1,7 +1,7 @@
 const ts=require('typescript'),fs=require('fs'),vm=require('vm'),assert=require('node:assert/strict');
 const {DatabaseSync}=require('node:sqlite');const sqlite=new DatabaseSync(':memory:');
 function load(file,imports={}){const exports={};vm.runInNewContext(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports,require:k=>imports[k]??require(k),Response,Request,URL,console});return exports}
-const lib=load('lib/dashboard.ts'),membership=load('lib/memberships.ts');
+const lib=load('lib/dashboard.ts',{'./member-documents':load('lib/member-documents.ts')}),membership=load('lib/memberships.ts');
 sqlite.exec(fs.readFileSync('drizzle/0000_married_mattie_franklin.sql','utf8'));sqlite.exec(fs.readFileSync('drizzle/0001_wooden_joshua_kane.sql','utf8'));sqlite.exec(fs.readFileSync('drizzle/0004_mean_hiroim.sql','utf8'));
 sqlite.exec(fs.readFileSync('drizzle/0005_stale_dragon_man.sql','utf8'));
 const today=membership.todayBerlin(),period=today.slice(0,7),prior=new Date(today+'T12:00:00Z');prior.setUTCDate(0);const cutoff=prior.toISOString().slice(0,10);
