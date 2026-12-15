@@ -21,8 +21,10 @@ const blank=():Entry=>({id:crypto.randomUUID(),version:0,data:{name:'',date:toda
 async function request(kind:Kind,clubId:string,entry?:Entry){
  const response=await apiFetch('/api/management',{method:'POST',body:JSON.stringify({kind,clubId,...entry})});
  const value=await response.json();
- if(!response.ok)throw Error(value.error||'Bitte erneut versuchen.');
- return value;
+ if(!response.ok)throw Error(value&&typeof value==='object'&&'error' in value&&typeof value.error==='string'?value.error:'Bitte erneut versuchen.');
+ if(entry)return [];
+ if(!Array.isArray(value))throw Error('Ungültige Antwort.');
+ return value as Entry[];
 }
 function date(iso:string,offset=0){
  const d=new Date(iso+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+offset);
