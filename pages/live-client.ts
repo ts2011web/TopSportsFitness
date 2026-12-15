@@ -27,6 +27,7 @@ export async function apiFetch(input:RequestInfo|URL,init:RequestInit={}){
  if(url.pathname==='/api/report-history'){action='report.history';payload={id:url.searchParams.get('id')}}
  if(url.pathname==='/api/partners'){action=method==='POST'?'partner.save':'partners';if(method==='GET')payload={clubId:url.searchParams.get('clubId')}}
  if(url.pathname==='/api/access')action=method==='POST'?'access.save':'access.list';
+ if(url.pathname==='/api/management'&&method==='POST')action=payload.data?'management.save':'management.list';
  if(!action)return Response.json({error:'Diese Funktion ist nicht verfügbar.'},{status:404});
  let query=supabase.rpc('cockpit_api',{action,payload});
  if(init.signal)query=query.abortSignal(init.signal);
