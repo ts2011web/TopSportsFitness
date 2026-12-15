@@ -10,6 +10,7 @@ export const toolSchema = z.object({
 export const newsSchema=z.object({enabled:z.boolean(),mode:z.enum(['static','ticker']),title:z.string().trim().max(100),text:z.string().trim().max(1500)});
 export type News=z.infer<typeof newsSchema>;
 export const configSchema=z.object({
+ managementTools:z.array(toolSchema).max(30).optional(),
  documentTemplates:documentTextsSchema.optional(),
  news:newsSchema.default({enabled:false,mode:'static',title:'Aktuelles',text:''}),
  period:z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),asOf:z.string().regex(/^\d{4}-(0[1-9]|1[0-2])-\d{2}$/),

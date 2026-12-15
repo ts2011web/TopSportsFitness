@@ -1,18 +1,12 @@
 import {useEffect,useState} from 'react';
-import {ArrowUpRight,CalendarDays,ClipboardList,Receipt,UserRoundCheck,Settings2,ChevronRight,Printer} from 'lucide-react';
+import {ChevronRight,Printer} from 'lucide-react';
 import {Dialog,DialogContent,DialogTitle,DialogDescription} from '@/components/ui/dialog';
 import {apiFetch} from '@/lib/cockpit-client';
 import type {Snapshot} from '@/lib/dashboard';
 import {todayBerlin} from '@/lib/memberships';
 import './management.css';
 
-const tools=[
- {id:'invoice',title:'Trainerrechnungen',icon:Receipt,color:'green',description:'Rechnungen der Trainer aufrufen'},
- {id:'order',title:'Bestelllisten',icon:ClipboardList,color:'blue',description:'Bestellungen für den Club vorbereiten'},
- {id:'campaign',title:'Kampagnenplaner',icon:CalendarDays,color:'orange',description:'Termine, Werbematerial und Folgeaktionen planen'},
- {id:'team',title:'On- & Offboarding',icon:UserRoundCheck,color:'purple',description:'Zugänge, Arbeitskleidung und Schlüssel prüfen'}
-] as const;
-type Kind=typeof tools[number]['id'];
+type Kind='team'|'campaign';
 type Fields=Record<string,string>;
 type Entry={id:string;version:number;data:Fields};
 const materials=[['flyer','Flyer A5'],['poster','Plakate A1'],['banner','Außenbanner'],['rollup','Roll-ups']];
@@ -44,28 +38,9 @@ function Schedule({data,club}:{data:Fields;club:string}){
  <ol>{steps.map(([offset,title,detail])=><li key={offset}><time>{date(data.date,offset)}</time> <strong>{title}</strong><small>{detail}</small></li>)}</ol>
  <button type="button" className="button secondary" onClick={print}><Printer size={16}/>Drucken / PDF</button></section>
 }
-export default function Management({snapshot,club,simple}:{snapshot:Snapshot;club:string;simple:boolean}){
- const clubs=snapshot.config.clubs,admin=snapshot.role==='admin';
- const [active,open]=useState<Kind|null>(null),[links,setLinks]=useState<Record<string,Entry>>({}),[error,fail]=useState(''),[loading,setLoading]=useState(true);
- const [url,setUrl]=useState(''),[busy,setBusy]=useState(false),[reload,retry]=useState(0);
- useEffect(()=>{let stale=false;setLoading(true);fail('');
- Promise.all(['invoice','order'].map(async k=>[k,(await request(k as Kind,''))[0]])).then(values=>{if(!stale)setLinks(Object.fromEntries(values))}).catch(()=>{if(!stale)fail('Links konnten nicht geladen werden.')}).finally(()=>{if(!stale)setLoading(false)});return ()=>{stale=true}},[reload]);
- const current=tools.find(t=>t.id===active);
- function edit(k:Kind){setUrl(links[k]?.data.url||'');open(k)}
- async function saveLink(e:React.FormEvent){e.preventDefault();if(!active||busy)return;
- try{const parsed=new URL(url);if(parsed.protocol!=='https:'||parsed.username||parsed.password)throw Error();}catch{fail('Bitte eine gültige HTTPS-Adresse ohne Zugangsdaten eintragen.');return}
- setBusy(true);try{await request(active,'',{...(links[active]||blank()),data:{url:url.trim()}});open(null);retry(n=>n+1)}catch{fail('Link konnte nicht gespeichert werden. Bitte neu laden.')}finally{setBusy(false)}}
- return <>{error&&!active&&<p role="alert">{error} <button className="text-button" onClick={()=>retry(n=>n+1)}>Neu laden</button></p>}
- <div className={'tools-grid'+(simple?' simple-tiles':'')}>{tools.map(({id,title,icon:Icon,color,description})=>{
- const external=id==='invoice'||id==='order',href=links[id]?.data.url;
- const content=<>{simple?<span className={'tool-icon '+color}><Icon/></span>:<div className="tile-top"><span className={'tool-icon '+color}><Icon size={27}/></span>{external?<ArrowUpRight size={19}/>:<ChevronRight size={19}/>}</div>}<h3>{title}</h3>{!simple&&<p>{description}</p>}{(!simple||external&&!href)&&<span className="tile-bottom">{external?href?'In neuem Tab öffnen':loading?'Wird geladen …':error?'Link nicht verfügbar':admin?'Link hinterlegen':'Noch kein Link hinterlegt':'Öffnen'}</span>}</>;
- return external&&href?<a className="tool-tile" key={id} href={href} target="_blank" rel="noopener noreferrer">{content}</a>:<button className="tool-tile" key={id} disabled={external&&(!admin||loading||!!error)} onClick={()=>edit(id)}>{content}</button>
- })}</div>
- {admin&&<div className="management-links">{tools.slice(0,2).map(t=>links[t.id]&&<button key={t.id} className="text-button" onClick={()=>edit(t.id)}><Settings2 size={15}/>{t.title} · Link ändern</button>)}</div>}
- {current&&<Dialog open onOpenChange={v=>{if(!v&&!busy){open(null);fail('')}}}><DialogContent className="management-dialog"><DialogTitle>{current.title}</DialogTitle><DialogDescription>{current.description}</DialogDescription>
- {current.id==='invoice'||current.id==='order'?<form onSubmit={saveLink}><label>Webadresse für alle Clubleitungen<input type="url" required maxLength={2048} placeholder="https://" value={url} onChange={e=>setUrl(e.target.value)}/></label>{error&&<p role="alert">{error}</p>}<button disabled={busy} className="button primary">Link speichern</button></form>:<Records kind={current.id} clubs={clubs} initial={club}/>}</DialogContent></Dialog>}</>
+export default function Management({kind,snapshot,club,title,close}:{kind:'team'|'campaign';snapshot:Snapshot;club:string;title:string;close:()=>void}){
+ return <Dialog open onOpenChange={v=>{if(!v)close()}}><DialogContent className="management-dialog"><DialogTitle>{title}</DialogTitle><DialogDescription>{kind==='team'?'Zugänge, Arbeitskleidung und Schlüssel prüfen':'Termine, Werbematerial und Folgeaktionen planen'}</DialogDescription><Records kind={kind} clubs={snapshot.config.clubs} initial={club}/></DialogContent></Dialog>
 }
-
 function Records({kind,clubs,initial}:{kind:'team'|'campaign';clubs:Snapshot['config']['clubs'];initial:string}){
  const [cid,select]=useState(clubs.length===1?clubs[0].id:clubs.some(c=>c.id===initial)?initial:'');
  const [rows,setRows]=useState<Entry[]>([]),[item,set]=useState<Entry|null>(null),[busy,wait]=useState(false),[error,fail]=useState(''),[revision,refresh]=useState(0);
@@ -90,4 +65,3 @@ function Records({kind,clubs,initial}:{kind:'team'|'campaign';clubs:Snapshot['co
  <strong>Werbematerial · Stückzahlen</strong><div className="management-pair">{materials.map(([k,label])=>field(label,k,'number'))}</div><Schedule club={club} data={d}/></>}
  {error&&<p role="alert">{error}</p>}<div className="save-actions"><button type="button" className="button secondary" disabled={busy} onClick={()=>{set(null);fail('');refresh(n=>n+1)}}>Abbrechen</button><button className="button primary" disabled={busy}>{busy?'Speichert …':'Speichern'}</button></div></form>)}</>
 }
-
