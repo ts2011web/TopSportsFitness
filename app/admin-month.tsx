@@ -1,3 +1,4 @@
+import DailyMail from './daily-mail';
 import {useEffect,useState} from 'react';
 import {ChevronLeft,ChevronRight,RefreshCw,X} from 'lucide-react';
 import {apiFetch} from '@/lib/cockpit-client';
@@ -23,6 +24,7 @@ export default function AdminMonthOverview(){
  return <section className="admin-month" aria-label="CÜ-Monatsübersicht">
   <div className="section-heading"><h2>CÜ-Monatsübersicht</h2><button className="button secondary" onClick={()=>setReload(n=>n+1)} disabled={!period}><RefreshCw size={16}/>Aktualisieren</button></div>
   <p className="section-note">Alle Kalendertage je Standort. Offene CÜs bis gestern prüfen – auch Tage ohne Abschlüsse benötigen eine Meldung mit 0.</p>
+  <DailyMail/>
   <div className="month-audit-filters"><div className="month-audit-nav"><button className="button secondary" aria-label="Vorheriger CÜ-Monat" disabled={!period||period<=(data?.firstPeriod||'2000-01')} onClick={()=>setPeriod(move(period,-1))}><ChevronLeft size={18}/></button><label>Monat der Tagesübersicht<input aria-label="Monat der Tagesübersicht" type="month" min={data?.firstPeriod||'2000-01'} max={current} value={period} onChange={e=>{if(!e.target.value||e.target.value<=current)setPeriod(e.target.value)}}/></label><button className="button secondary" aria-label="Nächster CÜ-Monat" disabled={!period||period>=current} onClick={()=>setPeriod(move(period,1))}><ChevronRight size={18}/></button></div><label>Standort der Tagesübersicht<select aria-label="Standort der Tagesübersicht" value={club} onChange={e=>{setClub(e.target.value);setSelected(null)}}><option value="">Alle Standorte</option>{data?.clubs.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label><label className="month-open-filter"><input type="checkbox" checked={onlyOpen} onChange={e=>setOnlyOpen(e.target.checked)}/>Nur offene CÜs</label></div>
   {error?<div className="stats-month-state" role="alert"><p>{error}</p><button className="button secondary" onClick={()=>setReload(n=>n+1)}>Erneut versuchen</button></div>:!data?<p className="sales-state" role="status">{period?'Monatsübersicht wird geladen …':'Bitte einen Monat auswählen.'}</p>:<>
    <div className="month-audit-summary" aria-live="polite"><span><strong>{summary!.total.toLocaleString('de-DE')}</strong> Abschlüsse laut CÜ</span><span><strong>{summary!.entered}</strong> CÜs eingetragen</span><span className={summary!.missing?'has-open':''}><strong>{summary!.missing}</strong> CÜs offen bis gestern</span></div>
